@@ -32,13 +32,46 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Align Java and Kotlin targets
+      - name: Fix Java and Kotlin compatibility
         run: |
-          APP_GRADLE="$(find extracted -type f -path '*/android/app/build.gradle' -print -quit)"
-          test -n "$APP_GRADLE"
-          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$APP_GRADLE"
-          echo "Configurazione aggiornata:"
-          grep -n -A5 -B2 'compileOptions' "$APP_GRADLE"
+          python3 - <<'PY'
+          from pathlib import Path
+
+          files = [
+              p for p in Path("extracted").rglob("build.gradle")
+              if p.parts[-3:-1] == ("android", "app")
+          ]
+
+          if not files:
+              raise SystemExit("File android/app/build.gradle non trovato")
+
+          p = files[0]
+          s = p.read_text()
+
+          s = s.replace(
+              "JavaVersion.VERSION_1_8",
+              "JavaVersion.VERSION_17"
+          )
+
+          if "compileOptions" not in s:
+              marker = "android {"
+              if marker not in s:
+                  raise SystemExit("Blocco android non trovato")
+
+              s = s.replace(
+                  marker,
+                  marker + """
+              compileOptions {
+                  sourceCompatibility JavaVersion.VERSION_17
+                  targetCompatibility JavaVersion.VERSION_17
+              }
+          """,
+                  1
+              )
+
+          p.write_text(s)
+          print("Configurazione Java aggiornata:", p)
+          PY
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
