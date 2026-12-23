@@ -3,37 +3,52 @@ name: Build Secret Hitler APK
 on:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Download repository
+        uses: actions/checkout@v4
 
       - name: Extract project
-        run: unzip -q SecretHitler_TabS10Ultra_Pacchetto.zip
+        run: |
+          unzip -q SecretHitler_TabS10Ultra_Pacchetto.zip -d extracted
+          echo "Controllo struttura del progetto..."
+          find extracted -name settings.gradle
+          test -n "$(find extracted -type f -path '*/android/settings.gradle' -print -quit)"
 
-      - uses: actions/setup-java@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: '17'
 
-    - name: Set up Android SDK
-      uses: android-actions/setup-android@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
 
-      - name: Install Android SDK
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: 8.9
+          gradle-version: '8.9'
 
       - name: Build APK
-        working-directory: secret-hitler-hybrid/android
-        run: gradle --no-daemon assembleDebug
+        run: |
+          ANDROID_DIR="$(dirname "$(find extracted -type f -path '*/android/settings.gradle' -print -quit)")"
+          echo "Cartella Android: $ANDROID_DIR"
+          cd "$ANDROID_DIR"
+          gradle --no-daemon assembleDebug
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: SecretHitler-debug-apk
-          path: secret-hitler-hybrid/android/app/build/outputs/apk/debug/app-debug.apk
-          
+          path: extracted/**/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
