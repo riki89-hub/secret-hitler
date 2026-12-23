@@ -17,8 +17,6 @@ jobs:
       - name: Extract project
         run: |
           unzip -q SecretHitler_TabS10Ultra_Pacchetto.zip -d extracted
-          echo "Controllo struttura del progetto..."
-          find extracted -name settings.gradle
           test -n "$(find extracted -type f -path '*/android/settings.gradle' -print -quit)"
 
       - name: Set up Java
@@ -34,6 +32,14 @@ jobs:
         run: |
           sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
+      - name: Align Java and Kotlin targets
+        run: |
+          APP_GRADLE="$(find extracted -type f -path '*/android/app/build.gradle' -print -quit)"
+          test -n "$APP_GRADLE"
+          sed -i 's/JavaVersion.VERSION_1_8/JavaVersion.VERSION_17/g' "$APP_GRADLE"
+          echo "Configurazione aggiornata:"
+          grep -n -A5 -B2 'compileOptions' "$APP_GRADLE"
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -42,7 +48,6 @@ jobs:
       - name: Build APK
         run: |
           ANDROID_DIR="$(dirname "$(find extracted -type f -path '*/android/settings.gradle' -print -quit)")"
-          echo "Cartella Android: $ANDROID_DIR"
           cd "$ANDROID_DIR"
           gradle --no-daemon assembleDebug
 
